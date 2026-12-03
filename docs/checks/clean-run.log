@@ -3,11 +3,12 @@
 #        then .venv/Scripts/python -m pip install -r requirements.txt,
 #        then .venv/Scripts/python -m pytest -q --no-header -p no:cacheprovider
 # clone source: https://github.com/liaoyuqing/clawhunt-2193-event-feed-api
-# cloned commit: b897fce (main)
+# cloned commit: c20e0b9 (main)
 # cloned tree state after the run: git status --short printed no lines
 # interpreter: Python 3.11.9 inside the fresh virtual environment
 # install exit code: 0
-# installed packages (pip freeze):
+# installed packages (pip freeze, 24 entries):
+#   alembic==1.14.0
 #   annotated-types==0.8.0
 #   anyio==4.6.0
 #   certifi==2026.11.20
@@ -19,6 +20,8 @@
 #   httpx==0.27.2
 #   idna==3.20
 #   iniconfig==2.3.1
+#   Mako==1.4.3
+#   MarkupSafe==3.0.4
 #   packaging==26.4
 #   pluggy==1.7.0
 #   pydantic==2.10.4
@@ -30,7 +33,7 @@
 #   starlette==0.41.3
 #   typing_extensions==4.16.0
 # test output:
-...................................................................      [100%]
-67 passed in 3.44s
+.....................................................................    [100%]
+69 passed in 3.65s
 # test exit code: 0
-RESULT: PASS | tests=67 | failures=0 | seconds=3.44
+RESULT: PASS | tests=69 | failures=0 | seconds=3.65
