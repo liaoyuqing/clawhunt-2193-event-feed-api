@@ -1,0 +1,320 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Member Space Mini Program - Event Feed API",
+    "description": "Waterfall activity feed with three tabs, type filter and keyset pagination.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/mini/events": {
+      "get": {
+        "tags": [
+          "mini-events"
+        ],
+        "summary": "Activity waterfall feed for the mini program",
+        "operationId": "list_events_api_mini_events_get",
+        "parameters": [
+          {
+            "name": "tab",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "open",
+                "upcoming",
+                "recap"
+              ],
+              "type": "string",
+              "description": "open | upcoming | recap",
+              "title": "Tab"
+            },
+            "description": "open | upcoming | recap"
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated event types; empty means all",
+              "title": "Types"
+            },
+            "description": "Comma-separated event types; empty means all"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor returned by the previous page",
+              "title": "Cursor"
+            },
+            "description": "Opaque cursor returned by the previous page"
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Page size, capped at 20",
+              "default": 10,
+              "title": "Page Size"
+            },
+            "description": "Page size, capped at 20"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of cards plus the opaque next cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorDetail": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Loc"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg"
+          },
+          "input": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "loc",
+          "msg"
+        ],
+        "title": "ErrorDetail"
+      },
+      "EventItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "cover_url": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Cover Url"
+          },
+          "cover_w": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Cover W"
+          },
+          "cover_h": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Cover H"
+          },
+          "start_at": {
+            "type": "string",
+            "title": "Start At"
+          },
+          "end_at": {
+            "type": "string",
+            "title": "End At"
+          },
+          "venue_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Venue Name"
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "salon",
+              "roadshow",
+              "visit",
+              "training",
+              "networking"
+            ],
+            "title": "Event Type"
+          },
+          "access_level": {
+            "type": "string",
+            "enum": [
+              "public",
+              "members_only",
+              "closed_door"
+            ],
+            "title": "Access Level"
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining"
+          },
+          "waitlist_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Waitlist Count"
+          },
+          "badge": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "almost_full",
+                  "ongoing",
+                  "new"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Badge"
+          },
+          "locked": {
+            "type": "boolean",
+            "title": "Locked"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "cover_url",
+          "cover_w",
+          "cover_h",
+          "start_at",
+          "end_at",
+          "venue_name",
+          "event_type",
+          "access_level",
+          "waitlist_count",
+          "locked"
+        ],
+        "title": "EventItem",
+        "description": "One waterfall card. Contact fields are intentionally not modelled."
+      },
+      "EventListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EventItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "EventListResponse"
+      },
+      "ValidationErrorResponse": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetail"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ValidationErrorResponse"
+      }
+    }
+  }
+}

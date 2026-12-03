@@ -1,0 +1,41 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime
+
+from fastapi import FastAPI
+
+from app import __version__
+from app.clock import utc_now
+from app.config import load_settings
+from app.db import make_engine, make_session_factory
+from app.routers import mini_events
+
+
+def create_app(
+    database_url: str | None = None,
+    now_provider: Callable[[], datetime] | None = None,
+) -> FastAPI:
+    settings = load_settings()
+    engine = make_engine(database_url or settings.database_url)
+    app = FastAPI(
+        title="Member Space Mini Program - Event Feed API",
+        version=__version__,
+        description="Waterfall activity feed with three tabs, type filter and keyset pagination.",
+    )
+    app.state.engine = engine
+    app.state.session_factory = make_session_factory(engine)
+    app.state.now_provider = now_provider or utc_now
+    app.state.default_site_id = settings.default_site_id
+    app.include_router(mini_events.router)
+
+    @app.get("/healthz", tags=["ops"])
+    def healthz() -> dict[str, str]:
+        return {"status": "ok", "version": __version__}
+
+    return app
+
+
+app = create_app()
