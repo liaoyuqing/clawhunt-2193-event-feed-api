@@ -106,6 +106,7 @@ supported database; the DDL in `docs/schema.sql` is compiled for PostgreSQL.
 | `docs/checks/api-probe.log` | Raw request and response probes behind the measurements |
 | `docs/checks/negative-control.log` | Injected defects that must turn the suite red |
 | `docs/checks/security-scan.log` | Secret, absolute-path and banned-token scan over tracked files |
+| `docs/checks/clean-run.log` | Fresh clone plus fresh virtual environment rerun, 67 passed |
 | `docs/openapi-events.json` | OpenAPI 3.1 fragment for the endpoint |
 | `docs/schema.sql` | PostgreSQL 16 DDL for the activity table |
 | `fixtures/events.json` | 20 fictional activities with fixed evaluation time |
