@@ -1,6 +1,6 @@
 # Negative control: every check must be able to fail
 # columns: 场景 | 命令 | 退出码 | 期望 | 结论
-baseline | python -m pytest -q | 0 | 0 failures | PASS 69 passed in 5.79s
-contact_leak | MUTATION_MODE=contact_leak python -m pytest -q -p tests.mutation_plugin tests/test_privacy.py | 1 | 响应模型被注入 phone 字段时，隐私用例必须失败 | PASS 2 failed, 5 passed in 2.94s
-recap_strict | MUTATION_MODE=recap_strict python -m pytest -q -p tests.mutation_plugin tests/test_tabs.py | 1 | 回顾分栏把结束边界改成开区间时，刚结束的边界用例必须失败 | PASS 3 failed, 11 passed in 3.14s
+baseline | python -m pytest -q | 0 | 0 failures | PASS 72 passed in 5.38s
+contact_leak | MUTATION_MODE=contact_leak python -m pytest -q -p tests.mutation_plugin tests/test_privacy.py | 1 | 响应模型被注入 phone 字段时，隐私用例必须失败 | PASS 2 failed, 5 passed in 3.73s
+recap_strict | MUTATION_MODE=recap_strict python -m pytest -q -p tests.mutation_plugin tests/test_tabs.py | 1 | 回顾分栏把结束边界改成开区间时，刚结束的边界用例必须失败 | PASS 3 failed, 11 passed in 2.44s
 RESULT: PASS | injected defects detected: 2

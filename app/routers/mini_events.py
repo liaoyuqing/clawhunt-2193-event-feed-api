@@ -109,7 +109,10 @@ def list_events(
         page_size=effective_size,
     )
     body = {
-        "items": [item_payload(row, tab, viewer, _request_now(request)) for row in page.rows],
+        "items": [
+            item_payload(row, tab, viewer, _request_now(request), request.app.state.media_hosts)
+            for row in page.rows
+        ],
         "next_cursor": page.next_cursor,
     }
     return JSONResponse(content=body)

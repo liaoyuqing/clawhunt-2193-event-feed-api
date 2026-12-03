@@ -23,7 +23,8 @@ class EventItem(BaseModel):
 
     id: uuid.UUID
     title: str = Field(min_length=1, max_length=200)
-    cover_url: str = Field(min_length=1, max_length=500)
+    # Blank when the stored URL is not a relative media path or an allow-listed host.
+    cover_url: str = Field(default="", max_length=500)
     cover_w: int = Field(gt=0, le=10000)
     cover_h: int = Field(gt=0, le=10000)
     start_at: AwareDatetime

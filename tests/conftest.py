@@ -51,7 +51,11 @@ def session(engine, fixture_doc: dict) -> Iterator[Session]:
 
 @pytest.fixture()
 def api(engine, session, fixed_now: datetime) -> Iterator[TestClient]:
-    app = create_app(database_url="sqlite+pysqlite:///:memory:", now_provider=lambda: fixed_now)
+    app = create_app(
+        database_url="sqlite+pysqlite:///:memory:",
+        now_provider=lambda: fixed_now,
+        trust_identity_headers=True,
+    )
     app.state.engine = engine
     app.state.session_factory = make_session_factory(engine)
     with TestClient(app) as client:

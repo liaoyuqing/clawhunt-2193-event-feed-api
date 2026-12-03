@@ -2,7 +2,7 @@
 
 A FastAPI service that serves the member-space activity waterfall: one endpoint,
 three tabs, an optional event-type filter and keyset (cursor) pagination. The
-repository ships the API, Pydantic response models, 69 automated tests, an
+repository ships the API, Pydantic response models, 72 automated tests, an
 Alembic migration, a
 20-row fictional fixture, an OpenAPI fragment and the PostgreSQL DDL.
 
@@ -22,6 +22,23 @@ site), `X-Mini-Subject`, `X-Mini-Verified` and `X-Mini-Membership` describe the
 viewer. Unknown tabs, unknown types, malformed cursors and cursors issued for a
 different tab return HTTP 422 with a `detail` array whose entries carry a
 `loc` such as `query.types`.
+
+## Trust boundary
+
+The headers above stand in for the separate identity order, and they are
+ignored unless the deployment explicitly trusts an upstream gateway:
+`MINI_EVENTS_TRUST_IDENTITY_HEADERS=1`. With the default, every request is
+anonymous and stays on the configured default site, so a client cannot promote
+itself to a member or read another site by sending headers. The gateway is
+expected to verify and overwrite those headers; `app/iam.py` is the single
+module to replace when the real identity service arrives.
+
+`cover_url` is also validated on the way out by `safe_cover_url` in
+`app/views.py`: only site-relative paths that start with one slash and https
+URLs whose host appears in `MINI_EVENTS_MEDIA_HOSTS` (comma separated) are
+returned. Anything else, including protocol-relative URLs and non-https
+schemes, is replaced by an empty string, so stored javascript or tracking URLs
+cannot reach the client. Both behaviours are covered by tests.
 
 ## Tab membership and ordering
 
@@ -82,8 +99,8 @@ python -m venv .venv
 .venv/Scripts/python -m pytest -q
 ```
 
-Expect 69 passing tests in roughly five seconds: 14 tab and boundary tests,
-18 pagination tests, 7 filter tests, 7 privacy tests, 13 contract and schema
+Expect 72 passing tests in roughly five seconds: 14 tab and boundary tests,
+18 pagination tests, 7 filter tests, 7 privacy tests, 16 contract and schema
 tests, 2 migration tests and 8 self-check tests. The suite uses an in-memory
 SQLite database by default; tests create and drop their own tables, so no
 external service is required.
@@ -107,12 +124,12 @@ the downgrade removes the table.
 
 | File | Content |
 | --- | --- |
-| `docs/checks/pytest.log` | Full suite and per-file runs, 69 passed |
+| `docs/checks/pytest.log` | Full suite and per-file runs, 72 passed |
 | `docs/checks/ac-evidence.log` | Acceptance checks with method, expectation, measurement and evidence file |
 | `docs/checks/api-probe.log` | Raw request and response probes behind the measurements |
 | `docs/checks/negative-control.log` | Injected defects that must turn the suite red |
 | `docs/checks/security-scan.log` | Secret, absolute-path and banned-token scan over tracked files |
-| `docs/checks/clean-run.log` | Fresh clone plus fresh virtual environment rerun, 69 passed |
+| `docs/checks/clean-run.log` | Fresh clone plus fresh virtual environment rerun, 72 passed |
 | `docs/openapi-events.json` | OpenAPI 3.1 fragment for the endpoint |
 | `docs/schema.sql` | PostgreSQL 16 DDL for the activity table |
 | `fixtures/events.json` | 20 fictional activities with fixed evaluation time |

@@ -18,6 +18,8 @@ BADGES = ("almost_full", "ongoing", "new")
 
 DEFAULT_SITE_ID = "3f6c1a52-9d4e-4f2b-8c11-6a7d5e9b0a21"
 DEFAULT_DATABASE_URL = "sqlite+pysqlite:///:memory:"
+TRUST_IDENTITY_HEADERS_DEFAULT = False
+MEDIA_HOSTS_DEFAULT: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -26,10 +28,18 @@ class Settings:
 
     database_url: str = DEFAULT_DATABASE_URL
     default_site_id: str = DEFAULT_SITE_ID
+    trust_identity_headers: bool = TRUST_IDENTITY_HEADERS_DEFAULT
+    media_hosts: tuple[str, ...] = MEDIA_HOSTS_DEFAULT
 
 
 def load_settings() -> Settings:
+    raw_trust = os.environ.get("MINI_EVENTS_TRUST_IDENTITY_HEADERS", "")
+    raw_hosts = os.environ.get("MINI_EVENTS_MEDIA_HOSTS", "")
     return Settings(
         database_url=os.environ.get("MINI_EVENTS_DATABASE_URL", DEFAULT_DATABASE_URL),
         default_site_id=os.environ.get("MINI_EVENTS_SITE_ID", DEFAULT_SITE_ID),
+        trust_identity_headers=raw_trust.strip().lower() in {"1", "true", "yes"},
+        media_hosts=tuple(
+            part.strip().lower() for part in raw_hosts.split(",") if part.strip()
+        ),
     )

@@ -165,8 +165,8 @@
           "cover_url": {
             "type": "string",
             "maxLength": 500,
-            "minLength": 1,
-            "title": "Cover Url"
+            "title": "Cover Url",
+            "default": ""
           },
           "cover_w": {
             "type": "integer",
@@ -257,7 +257,6 @@
         "required": [
           "id",
           "title",
-          "cover_url",
           "cover_w",
           "cover_h",
           "start_at",

@@ -17,6 +17,7 @@ from app.routers import mini_events
 def create_app(
     database_url: str | None = None,
     now_provider: Callable[[], datetime] | None = None,
+    trust_identity_headers: bool | None = None,
 ) -> FastAPI:
     settings = load_settings()
     engine = make_engine(database_url or settings.database_url)
@@ -29,6 +30,10 @@ def create_app(
     app.state.session_factory = make_session_factory(engine)
     app.state.now_provider = now_provider or utc_now
     app.state.default_site_id = settings.default_site_id
+    app.state.trust_identity_headers = (
+        settings.trust_identity_headers if trust_identity_headers is None else trust_identity_headers
+    )
+    app.state.media_hosts = settings.media_hosts
     app.include_router(mini_events.router)
 
     @app.get("/healthz", tags=["ops"])

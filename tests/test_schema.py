@@ -115,3 +115,75 @@ def test_openapi_describes_the_endpoint(api) -> None:
 def test_constants_match_the_specification() -> None:
     assert PAGE_SIZE_DEFAULT == 10
     assert PAGE_SIZE_MAX == 20
+
+
+def test_identity_headers_are_ignored_unless_trusted(engine, session, fixed_now) -> None:
+    """Default deployment must not let a client spoof membership or the site scope."""
+
+    from fastapi.testclient import TestClient
+
+    from app.db import make_session_factory
+    from app.main import create_app
+
+    app = create_app(
+        database_url="sqlite+pysqlite:///:memory:",
+        now_provider=lambda: fixed_now,
+        trust_identity_headers=False,
+    )
+    app.state.engine = engine
+    app.state.session_factory = make_session_factory(engine)
+    with TestClient(app) as client:
+        spoofed = client.get(
+            "/api/mini/events",
+            params={"tab": "open", "page_size": 20},
+            headers={
+                "X-Mini-Subject": "spoofed",
+                "X-Mini-Verified": "1",
+                "X-Mini-Membership": "1",
+                "X-Site-Id": "5c8e2b71-0f3a-4d69-95c2-7b1a8e4d2c60",
+            },
+        )
+        assert spoofed.status_code == 200
+        items = spoofed.json()["items"]
+    assert len(items) == 6
+    member_only = next(item for item in items if item["id"] == event_id(5))
+    assert member_only["locked"] is True
+
+
+def test_cover_url_only_keeps_relative_paths_and_allow_listed_hosts() -> None:
+    from app.views import safe_cover_url
+
+    hosts = ("cdn.example.invalid",)
+    assert safe_cover_url("/media/covers/a.jpg", hosts) == "/media/covers/a.jpg"
+    assert safe_cover_url("https://cdn.example.invalid/a.jpg", hosts) == "https://cdn.example.invalid/a.jpg"
+    assert safe_cover_url("https://evil.example/a.jpg", hosts) == ""
+    assert safe_cover_url("//evil.example/a.jpg", hosts) == ""
+    assert safe_cover_url("javascript:alert(1)", hosts) == ""
+    assert safe_cover_url("https://cdn.example.invalid/a.jpg", ()) == ""
+
+
+def test_untrusted_cover_url_is_blanked_in_the_response(engine, session, fixed_now) -> None:
+    from fastapi.testclient import TestClient
+
+    from app.db import make_session_factory
+    from app.main import create_app
+    from app.seed import make_bulk_open_event
+
+    row = make_bulk_open_event(901, fixed_now)
+    row.cover_url = "https://evil.example/tracker.jpg"
+    session.add(row)
+    session.commit()
+    app = create_app(
+        database_url="sqlite+pysqlite:///:memory:",
+        now_provider=lambda: fixed_now,
+        trust_identity_headers=False,
+    )
+    app.state.engine = engine
+    app.state.session_factory = make_session_factory(engine)
+    with TestClient(app) as client:
+        response = client.get("/api/mini/events", params={"tab": "open", "page_size": 20})
+        assert response.status_code == 200
+        body = response.json()
+    found = [item for item in body["items"] if item["id"] == str(row.id)]
+    assert found and found[0]["cover_url"] == ""
+
