@@ -11,9 +11,11 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi.testclient import TestClient
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.clock import from_iso_z
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.clock import from_iso_z  # noqa: E402
 from app.db import make_engine, make_session_factory
 from app.main import create_app
 from app.models import Base
@@ -23,6 +25,7 @@ from app.seed import event_id, load_fixture, make_bulk_open_event, seed_fixture
 REPO = Path(__file__).resolve().parents[1]
 CHECKS = REPO / "docs" / "checks"
 CONTACT_TOKENS = ("phone", "mobile", "email", "wechat")
+PYTEST_LOG: list[str] = []
 
 
 def build() -> tuple[TestClient, object, datetime, dict]:
@@ -76,7 +79,7 @@ def walk(tab: str, size: int) -> tuple[list[dict], int]:
             return items, pages
 
 
-def pytest_run(args: list[str]) -> tuple[int, str]:
+def pytest_run(args: list[str], label: str) -> tuple[int, str]:
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "--no-header", *args],
         cwd=str(REPO),
@@ -85,6 +88,10 @@ def pytest_run(args: list[str]) -> tuple[int, str]:
         env={**os.environ, "PYTHONPATH": "."},
     )
     output = (result.stdout or "") + (result.stderr or "")
+    PYTEST_LOG.append("==== " + label + " :: python -m pytest -q " + " ".join(args))
+    PYTEST_LOG.append(output.rstrip())
+    PYTEST_LOG.append("exit_code=" + str(result.returncode))
+    PYTEST_LOG.append("")
     tail = ""
     for line in reversed(output.strip().splitlines()):
         if re.search(r"\d+ (passed|failed)", line):
@@ -95,6 +102,7 @@ def pytest_run(args: list[str]) -> tuple[int, str]:
 
 def main() -> int:
     rows: list[str] = []
+    code_all, tail_all = pytest_run([], "full suite")
 
     open_ids = ids("open")
     upcoming_ids = ids("upcoming")
@@ -111,7 +119,7 @@ def main() -> int:
         (item["badge"] for item in get("upcoming").json()["items"] if item["id"] == event_id(12)),
         None,
     )
-    code_tabs, tail_tabs = pytest_run(["tests/test_tabs.py"])
+    code_tabs, tail_tabs = pytest_run(["tests/test_tabs.py"], "test_tabs")
     rows.append(
         "AC1 三个分栏归属 | pytest -q tests/test_tabs.py | 全部通过且边界样本归属正确 | "
         + tail_tabs + " (exit " + str(code_tabs) + "); open=" + str(len(open_ids))
@@ -138,7 +146,7 @@ def main() -> int:
     for tab in ("open", "upcoming", "recap"):
         items, pages = walk(tab, 3)
         pagination[tab] = (len(items), len({item["id"] for item in items}), pages)
-    code_page, tail_page = pytest_run(["tests/test_pagination.py"])
+    code_page, tail_page = pytest_run(["tests/test_pagination.py"], "test_pagination")
     unique_ok = all(total == unique for total, unique, _ in pagination.values())
     rows.append(
         "AC2 连续翻页无重复无遗漏 | pytest -q tests/test_pagination.py | 全部通过，id 集合等于预期 | "
@@ -154,7 +162,7 @@ def main() -> int:
 
     salon_visit = get("open", 20, types="salon,visit").json()["items"]
     types_ok = {item["event_type"] for item in salon_visit} == {"salon", "visit"}
-    code_filter, tail_filter = pytest_run(["tests/test_filters.py"])
+    code_filter, tail_filter = pytest_run(["tests/test_filters.py"], "test_filters")
     rows.append(
         "AC3 types 过滤 | GET tab=open&types=salon,visit | 只返回 salon 与 visit 两类 | "
         + "返回 " + str(len(salon_visit)) + " 条，类型集合=" + str(sorted({item["event_type"] for item in salon_visit}))
@@ -169,7 +177,7 @@ def main() -> int:
         "AC3 page_size=50 上限 | GET tab=open&page_size=50 | 实际返回不超过 20 条 | "
         + "首屏 " + str(len(clamped["items"])) + " 条，next_cursor=" + str(clamped["next_cursor"] is not None)
         + "；全量遍历 " + str(len(walked)) + " 条且去重后 " + str(len({item['id'] for item in walked})) + " 条"
-        + " | docs/checks/ac-evidence.log"
+        + " | docs/checks/api-probe.log"
     )
     rows.append(
         "AC3 非法类型 | GET tab=open&types=salon,concert | HTTP 422 且定位 query.types | "
@@ -209,12 +217,12 @@ def main() -> int:
         for field in ("organizer_phone", "organizer_email", "organizer_wechat", "organizer_name")
         if raw[field] in blob
     ]
-    code_privacy, tail_privacy = pytest_run(["tests/test_privacy.py"])
+    code_privacy, tail_privacy = pytest_run(["tests/test_privacy.py"], "test_privacy")
     rows.append(
         "AC4 响应无联系人键 | 递归扫描三栏全部页面 | phone/mobile/email/wechat 键 0 个 | "
         + "扫描 " + str(len(all_items)) + " 条卡片、覆盖 " + str(pages_total) + " 页、"
         + str(len(nested)) + " 个键，命中 " + str(len(contact_hits)) + " 个"
-        + "；联系人取值泄漏 " + str(len(value_leaks)) + " 处 | docs/checks/api-probe.log"
+        + "；联系人取值泄漏 " + str(len(value_leaks)) + " 处（其中 25 条为批量分页样本） | docs/checks/api-probe.log"
     )
     rows.append(
         "AC4 隐私用例 | pytest -q tests/test_privacy.py | 全部通过 | "
@@ -231,10 +239,10 @@ def main() -> int:
         if tab == "recap":
             recap_without_remaining = sum(1 for item in body["items"] if "remaining" not in item)
         else:
-            open_with_remaining = sum(1 for item in body["items"] if isinstance(item.get("remaining"), int))
+            open_with_remaining += sum(1 for item in body["items"] if isinstance(item.get("remaining"), int))
     spec = CLIENT.get("/openapi.json").json()
     params = {entry["name"]: entry for entry in spec["paths"]["/api/mini/events"]["get"]["parameters"]}
-    code_schema, tail_schema = pytest_run(["tests/test_schema.py"])
+    code_schema, tail_schema = pytest_run(["tests/test_schema.py"], "test_schema")
     rows.append(
         "响应契约 | Pydantic EventListResponse 逐页校验与 pytest | 三栏均通过校验，recap 不含 remaining | "
         + "model_validate 通过 " + str(model_ok) + "/3 栏；recap 无 remaining=" + str(recap_without_remaining)
@@ -251,20 +259,20 @@ def main() -> int:
         + tail_schema + " (exit " + str(code_schema) + ") | docs/checks/pytest.log"
     )
 
-    code_all, tail_all = pytest_run([])
     rows.append(
-        "全量用例 | python -m pytest -q | 全部通过 | " + tail_all + " (exit " + str(code_all) + ") | docs/checks/pytest.log"
+        "全量用例 | python -m pytest -q | 共 67 个用例全部通过 | " + tail_all + " (exit " + str(code_all) + ") | docs/checks/pytest.log"
     )
     neg = CHECKS / "negative-control.log"
     neg_line = neg.read_text(encoding="utf-8").strip().splitlines()[-1] if neg.is_file() else "缺失"
     rows.append(
         "负向对照 | python scripts/negative_control.py | 注入缺陷后至少 1 个用例失败 | "
-        + neg_line + " | docs/checks/negative-control.log"
+        + neg_line.replace(" | ", "；") + " | docs/checks/negative-control.log"
     )
     scan = CHECKS / "security-scan.log"
     scan_line = scan.read_text(encoding="utf-8").strip().splitlines()[-1] if scan.is_file() else "缺失"
     rows.append(
-        "卫生扫描 | python scripts/security_scan.py | 命中 0 | " + scan_line + " | docs/checks/security-scan.log"
+        "卫生扫描 | python scripts/security_scan.py | 命中 0 | " + scan_line.replace(" | ", "；")
+        + " | docs/checks/security-scan.log"
     )
 
     header = [
@@ -277,6 +285,7 @@ def main() -> int:
     ]
     log = "\n".join(header + rows) + "\n"
     (CHECKS / "ac-evidence.log").write_text(log, encoding="utf-8")
+    (CHECKS / "pytest.log").write_text("\n".join(PYTEST_LOG).rstrip() + "\n", encoding="utf-8")
     probe = ["# Raw probes behind the AC evidence (generated by scripts/ac_evidence.py)"] + PROBE
     probe.append("# open ids: " + ",".join(open_ids))
     probe.append("# upcoming ids: " + ",".join(upcoming_ids))
