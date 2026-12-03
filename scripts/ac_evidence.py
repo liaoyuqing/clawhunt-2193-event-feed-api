@@ -254,13 +254,18 @@ def main() -> int:
         + "，422 已声明=" + str("422" in spec["paths"]["/api/mini/events"]["get"]["responses"])
         + " | docs/openapi-events.json"
     )
+    code_mig, tail_mig = pytest_run(["tests/test_migrations.py"], "test_migrations")
+    rows.append(
+        "迁移脚本 | pytest -q tests/test_migrations.py 与 alembic upgrade head | 升级后列集合与 Event 一致，降级后表消失 | "
+        + tail_mig + " (exit " + str(code_mig) + ") | docs/checks/pytest.log"
+    )
     rows.append(
         "契约与模式用例 | pytest -q tests/test_schema.py | 全部通过 | "
         + tail_schema + " (exit " + str(code_schema) + ") | docs/checks/pytest.log"
     )
 
     rows.append(
-        "全量用例 | python -m pytest -q | 共 67 个用例全部通过 | " + tail_all + " (exit " + str(code_all) + ") | docs/checks/pytest.log"
+        "全量用例 | python -m pytest -q | 全部通过，用例数见实测 | " + tail_all + " (exit " + str(code_all) + ") | docs/checks/pytest.log"
     )
     neg = CHECKS / "negative-control.log"
     neg_line = neg.read_text(encoding="utf-8").strip().splitlines()[-1] if neg.is_file() else "缺失"

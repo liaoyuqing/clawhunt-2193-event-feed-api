@@ -2,7 +2,8 @@
 
 A FastAPI service that serves the member-space activity waterfall: one endpoint,
 three tabs, an optional event-type filter and keyset (cursor) pagination. The
-repository ships the API, Pydantic response models, 67 automated tests, a
+repository ships the API, Pydantic response models, 69 automated tests, an
+Alembic migration, a
 20-row fictional fixture, an OpenAPI fragment and the PostgreSQL DDL.
 
 ## Endpoint
@@ -81,11 +82,11 @@ python -m venv .venv
 .venv/Scripts/python -m pytest -q
 ```
 
-Expect 67 passing tests in roughly four seconds: 14 tab and boundary tests,
+Expect 69 passing tests in roughly five seconds: 14 tab and boundary tests,
 18 pagination tests, 7 filter tests, 7 privacy tests, 13 contract and schema
-tests and 8 self-check tests. The suite uses an in-memory SQLite database by
-default; tests create and drop their own tables, so no external service is
-required.
+tests, 2 migration tests and 8 self-check tests. The suite uses an in-memory
+SQLite database by default; tests create and drop their own tables, so no
+external service is required.
 
 Seed a database and start the application:
 
@@ -96,17 +97,22 @@ python -m uvicorn app.main:app --port 8000
 
 Set `MINI_EVENTS_DATABASE_URL` to point at PostgreSQL 16 or any SQLAlchemy
 supported database; the DDL in `docs/schema.sql` is compiled for PostgreSQL.
+The schema is also produced by Alembic: `python -m alembic upgrade head`
+applies `migrations/versions/1b49d6e858bc_create_events.py`, and
+`python -m alembic downgrade base` reverts it. `tests/test_migrations.py`
+asserts that the upgraded column set equals the SQLAlchemy metadata and that
+the downgrade removes the table.
 
 ## Evidence and reference files
 
 | File | Content |
 | --- | --- |
-| `docs/checks/pytest.log` | Full suite and per-file runs, 67 passed |
+| `docs/checks/pytest.log` | Full suite and per-file runs, 69 passed |
 | `docs/checks/ac-evidence.log` | Acceptance checks with method, expectation, measurement and evidence file |
 | `docs/checks/api-probe.log` | Raw request and response probes behind the measurements |
 | `docs/checks/negative-control.log` | Injected defects that must turn the suite red |
 | `docs/checks/security-scan.log` | Secret, absolute-path and banned-token scan over tracked files |
-| `docs/checks/clean-run.log` | Fresh clone plus fresh virtual environment rerun, 67 passed |
+| `docs/checks/clean-run.log` | Fresh clone plus fresh virtual environment rerun, 69 passed |
 | `docs/openapi-events.json` | OpenAPI 3.1 fragment for the endpoint |
 | `docs/schema.sql` | PostgreSQL 16 DDL for the activity table |
 | `fixtures/events.json` | 20 fictional activities with fixed evaluation time |
