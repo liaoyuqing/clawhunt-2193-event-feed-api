@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.config import require_postgres_url  # noqa: E402
 from app.main import create_app  # noqa: E402
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
@@ -27,7 +29,10 @@ def schema_refs(node: Any, found: set[str]) -> None:
 
 
 def main() -> int:
-    app = create_app()
+    # The factory needs a database URL even though exporting the schema never
+    # opens a connection, so the variable has to be present in the environment.
+    database_url = require_postgres_url(os.environ.get("MINI_EVENTS_DATABASE_URL"), "MINI_EVENTS_DATABASE_URL")
+    app = create_app(database_url=database_url)
     spec = app.openapi()
     operation = spec["paths"]["/api/mini/events"]
     library = spec["components"]["schemas"]

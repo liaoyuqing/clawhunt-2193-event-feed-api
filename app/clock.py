@@ -12,7 +12,7 @@ def utc_now() -> datetime:
 
 
 def as_utc(value: datetime) -> datetime:
-    """Attach UTC to naive values (SQLite returns naive datetimes) and normalise aware ones."""
+    """Attach UTC to naive column values and normalise aware ones."""
 
     if value.tzinfo is None:
         return value.replace(tzinfo=UTC)

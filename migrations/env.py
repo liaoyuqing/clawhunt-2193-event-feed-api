@@ -11,12 +11,12 @@ from sqlalchemy import create_engine, pool
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.config import load_settings  # noqa: E402
+from app.config import load_settings, require_postgres_url  # noqa: E402
 from app.models import Base  # noqa: E402
 
 config = context.config
 
-if config.config_file_name is not None and config.get_main_option("sqlalchemy.url") is None:
+if config.config_file_name is not None and not (config.get_main_option("sqlalchemy.url") or ""):
     try:
         fileConfig(config.config_file_name)
     except Exception:
@@ -26,10 +26,15 @@ target_metadata = Base.metadata
 
 
 def database_url() -> str:
-    override = config.get_main_option("sqlalchemy.url")
+    """Resolve the target URL: -x/ini override, then programmatic attribute, then env."""
+
+    override = (config.get_main_option("sqlalchemy.url") or "").strip()
     if override:
-        return override
-    return load_settings().database_url
+        return require_postgres_url(override, "sqlalchemy.url")
+    attribute = config.attributes.get("db_url")
+    if attribute:
+        return require_postgres_url(str(attribute), "test database URL")
+    return require_postgres_url(load_settings().database_url, "MINI_EVENTS_DATABASE_URL")
 
 
 def run_migrations_offline() -> None:
@@ -51,7 +56,6 @@ def run_migrations_online() -> None:
             connection=connection,
             target_metadata=target_metadata,
             compare_type=True,
-            render_as_batch=connection.dialect.name == "sqlite",
         )
         with context.begin_transaction():
             context.run_migrations()

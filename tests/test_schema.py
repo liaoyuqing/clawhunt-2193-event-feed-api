@@ -117,7 +117,7 @@ def test_constants_match_the_specification() -> None:
     assert PAGE_SIZE_MAX == 20
 
 
-def test_identity_headers_are_ignored_unless_trusted(engine, session, fixed_now) -> None:
+def test_identity_headers_are_ignored_unless_trusted(engine, session, fixed_now, database_url) -> None:
     """Default deployment must not let a client spoof membership or the site scope."""
 
     from fastapi.testclient import TestClient
@@ -126,7 +126,7 @@ def test_identity_headers_are_ignored_unless_trusted(engine, session, fixed_now)
     from app.main import create_app
 
     app = create_app(
-        database_url="sqlite+pysqlite:///:memory:",
+        database_url=database_url,
         now_provider=lambda: fixed_now,
         trust_identity_headers=False,
     )
@@ -162,7 +162,7 @@ def test_cover_url_only_keeps_relative_paths_and_allow_listed_hosts() -> None:
     assert safe_cover_url("https://cdn.example.invalid/a.jpg", ()) == ""
 
 
-def test_untrusted_cover_url_is_blanked_in_the_response(engine, session, fixed_now) -> None:
+def test_untrusted_cover_url_is_blanked_in_the_response(engine, session, fixed_now, database_url) -> None:
     from fastapi.testclient import TestClient
 
     from app.db import make_session_factory
@@ -174,7 +174,7 @@ def test_untrusted_cover_url_is_blanked_in_the_response(engine, session, fixed_n
     session.add(row)
     session.commit()
     app = create_app(
-        database_url="sqlite+pysqlite:///:memory:",
+        database_url=database_url,
         now_provider=lambda: fixed_now,
         trust_identity_headers=False,
     )

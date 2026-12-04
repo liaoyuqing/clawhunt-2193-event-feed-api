@@ -1,4 +1,4 @@
-"""SQLAlchemy 2.0 engine and session plumbing."""
+"""SQLAlchemy 2.0 engine and session plumbing for PostgreSQL 16."""
 
 from __future__ import annotations
 
@@ -7,15 +7,11 @@ from collections.abc import Iterator
 from fastapi import Request
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 
 def make_engine(database_url: str) -> Engine:
-    if database_url.startswith("sqlite"):
-        kwargs: dict[str, object] = {"connect_args": {"check_same_thread": False}}
-        if ":memory:" in database_url:
-            kwargs["poolclass"] = StaticPool
-        return create_engine(database_url, future=True, **kwargs)
+    """One engine for the configured PostgreSQL database."""
+
     return create_engine(database_url, future=True, pool_pre_ping=True)
 
 

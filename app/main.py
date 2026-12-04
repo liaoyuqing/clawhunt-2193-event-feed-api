@@ -9,7 +9,7 @@ from fastapi import FastAPI
 
 from app import __version__
 from app.clock import utc_now
-from app.config import load_settings
+from app.config import Settings, load_settings, require_postgres_url
 from app.db import make_engine, make_session_factory
 from app.routers import mini_events
 
@@ -18,9 +18,13 @@ def create_app(
     database_url: str | None = None,
     now_provider: Callable[[], datetime] | None = None,
     trust_identity_headers: bool | None = None,
+    settings: Settings | None = None,
 ) -> FastAPI:
-    settings = load_settings()
-    engine = make_engine(database_url or settings.database_url)
+    """Build the ASGI application; PostgreSQL is the only supported database."""
+
+    settings = settings or load_settings()
+    url = require_postgres_url(database_url or settings.database_url, "MINI_EVENTS_DATABASE_URL")
+    engine = make_engine(url)
     app = FastAPI(
         title="Member Space Mini Program - Event Feed API",
         version=__version__,
@@ -41,6 +45,3 @@ def create_app(
         return {"status": "ok", "version": __version__}
 
     return app
-
-
-app = create_app()

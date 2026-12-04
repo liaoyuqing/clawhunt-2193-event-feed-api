@@ -10,12 +10,15 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import text  # noqa: E402
 
 from app.clock import from_iso_z  # noqa: E402
+from app.config import require_postgres_url  # noqa: E402
 from app.db import make_engine, make_session_factory
 from app.main import create_app
 from app.models import Base
@@ -26,21 +29,38 @@ REPO = Path(__file__).resolve().parents[1]
 CHECKS = REPO / "docs" / "checks"
 CONTACT_TOKENS = ("phone", "mobile", "email", "wechat")
 PYTEST_LOG: list[str] = []
+PROBE_SCHEMA = "ac_evidence"
+BULK_ROWS = 25
 
 
-def build() -> tuple[TestClient, object, datetime, dict]:
+def scoped_url(database_url: str, schema: str) -> str:
+    """Same PostgreSQL database, but unqualified objects land in a scratch schema."""
+
+    separator = "&" if "?" in database_url else "?"
+    return database_url + separator + "options=" + quote("-csearch_path=" + schema, safe="")
+
+
+def build() -> tuple[TestClient, object, datetime, dict, object, str]:
+    """Live client on a private schema, so the nested pytest runs cannot truncate it."""
+
+    database_url = require_postgres_url(os.environ.get("TEST_DATABASE_URL"), "TEST_DATABASE_URL")
     doc = load_fixture()
     now = from_iso_z(doc["now"])
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    admin = make_engine(database_url)
+    with admin.begin() as connection:
+        connection.execute(text('drop schema if exists "' + PROBE_SCHEMA + '" cascade'))
+        connection.execute(text('create schema "' + PROBE_SCHEMA + '"'))
+    engine = make_engine(scoped_url(database_url, PROBE_SCHEMA))
     Base.metadata.create_all(engine)
     session = make_session_factory(engine)()
     seed_fixture(session, doc)
-    app = create_app(database_url="sqlite+pysqlite:///:memory:", now_provider=lambda: now)
+    app = create_app(database_url=scoped_url(database_url, PROBE_SCHEMA), now_provider=lambda: now)
     app.state.session_factory = make_session_factory(engine)
-    return TestClient(app), session, now, doc
+    version = str(session.execute(text("select version()")).scalar_one())
+    return TestClient(app), session, now, doc, admin, version
 
 
-CLIENT, SESSION, NOW, DOC = build()
+CLIENT, SESSION, NOW, DOC, ADMIN, SERVER_VERSION = build()
 PROBE: list[str] = []
 
 
@@ -168,7 +188,7 @@ def main() -> int:
         + "返回 " + str(len(salon_visit)) + " 条，类型集合=" + str(sorted({item["event_type"] for item in salon_visit}))
         + "，两类判定=" + str(types_ok) + "；422 用例见 pytest | docs/checks/api-probe.log"
     )
-    for index in range(1, 26):
+    for index in range(1, BULK_ROWS + 1):
         SESSION.add(make_bulk_open_event(index, NOW))
     SESSION.commit()
     clamped = get("open", 50).json()
@@ -222,7 +242,7 @@ def main() -> int:
         "AC4 响应无联系人键 | 递归扫描三栏全部页面 | phone/mobile/email/wechat 键 0 个 | "
         + "扫描 " + str(len(all_items)) + " 条卡片、覆盖 " + str(pages_total) + " 页、"
         + str(len(nested)) + " 个键，命中 " + str(len(contact_hits)) + " 个"
-        + "；联系人取值泄漏 " + str(len(value_leaks)) + " 处（其中 25 条为批量分页样本） | docs/checks/api-probe.log"
+        + "；联系人取值泄漏 " + str(len(value_leaks)) + " 处（扫描样本含 " + str(BULK_ROWS) + " 条批量分页行） | docs/checks/api-probe.log"
     )
     rows.append(
         "AC4 隐私用例 | pytest -q tests/test_privacy.py | 全部通过 | "
@@ -285,6 +305,7 @@ def main() -> int:
         "# generated_at: " + datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "# runtime: python " + platform.python_version() + " | fastapi 0.115.6 | sqlalchemy 2.0.36"
         + " | pytest 8.4.2",
+        "# database: " + SERVER_VERSION.split(" on ")[0] + " | probe schema: " + PROBE_SCHEMA,
         "# fixture: " + str(len(DOC["events"])) + " rows | now=" + DOC["now"] + " | site=" + DOC["default_site_id"],
         "# columns: 检查项 | 方法 | 预期 | 实测 | 证据文件",
     ]
@@ -298,6 +319,10 @@ def main() -> int:
     probe.append("# contact-like keys: " + repr(contact_hits))
     probe.append("# leaked contact values: " + repr(value_leaks))
     (CHECKS / "api-probe.log").write_text("\n".join(probe) + "\n", encoding="utf-8")
+    SESSION.close()
+    with ADMIN.begin() as connection:
+        connection.execute(text('drop schema if exists "' + PROBE_SCHEMA + '" cascade'))
+    ADMIN.dispose()
     print("rows written:", len(rows))
     print("probe lines:", len(PROBE))
     for line in rows[:4]:

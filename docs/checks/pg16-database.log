@@ -1,0 +1,51 @@
+# PostgreSQL 16 evidence for the mini event feed API
+# captured: 2026-12-04T15:22:19Z
+# database: clawhunt_2193_test
+# scratch schema used for the migration cycle: alembic_evidence
+
+## A. Server identity
+# select version()
+PostgreSQL 16.16 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 12.3.0 20230508 (Anolis OS 12.3.0-15), 64-bit
+# show server_version_num
+160016
+# connection string, password and host masked
+postgresql+psycopg://postgres:***@<host>:<port>/clawhunt_2193_test
+
+## B. Migration cycle on that server
+# every command runs with MINI_EVENTS_DATABASE_URL pinned to the scratch schema
+
+# upgrade head
+# command: python -m alembic upgrade head
+# EXIT: 0
+# tables in the scratch schema afterwards: 2
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1b49d6e858bc, create_events
+
+# downgrade -1
+# command: python -m alembic downgrade -1
+# EXIT: 0
+# tables in the scratch schema afterwards: 1
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade 1b49d6e858bc -> , create_events
+
+# upgrade head (second run)
+# command: python -m alembic upgrade head
+# EXIT: 0
+# tables in the scratch schema afterwards: 2
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1b49d6e858bc, create_events
+
+# check
+# command: python -m alembic check
+# EXIT: 0
+# tables in the scratch schema afterwards: 2
+No new upgrade operations detected.
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+
+## C. Result
+# table counts observed after each step: upgrade head -> 2 tables; downgrade -1 -> 1 tables; upgrade head (second run) -> 2 tables; check -> 2 tables
+RESULT: PASS
